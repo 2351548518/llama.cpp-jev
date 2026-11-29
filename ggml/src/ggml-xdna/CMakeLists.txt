@@ -16,7 +16,7 @@ find_path(GGML_XDNA_XRT_INCLUDE_DIR xrt/xrt_device.h
 find_library(GGML_XDNA_XRT_LIBRARY xrt_coreutil
     HINTS "${GGML_XDNA_XRT_ROOT}" "$ENV{XILINX_XRT}"
     PATHS /opt/xilinx/xrt
-    PATH_SUFFIXES lib lib64)
+    PATH_SUFFIXES lib lib64 "lib/${CMAKE_LIBRARY_ARCHITECTURE}")
 
 if (NOT GGML_XDNA_XRT_INCLUDE_DIR OR NOT GGML_XDNA_XRT_LIBRARY)
     message(FATAL_ERROR "Install the XRT development package or set GGML_XDNA_XRT_ROOT to the XRT SDK")

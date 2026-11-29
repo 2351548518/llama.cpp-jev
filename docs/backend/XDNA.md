@@ -9,9 +9,11 @@ The scheduler sends attention, normalization, recurrent state, expert routing, a
 On Windows, use an x64 MSVC development shell, the AMD NPU driver, and the XRT SDK. On Linux, install the [AMD XDNA driver, firmware, and XRT shim](https://github.com/amd/xdna-driver) along with XRT development headers and libuuid development headers. The build searches the system paths and /opt/xilinx/xrt. Set `GGML_XDNA_XRT_ROOT` to the SDK directory when it is installed elsewhere.
 
 ```sh
-cmake -S . -B build-xdna -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_XDNA=ON -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DLLAMA_USE_PREBUILT_UI=OFF
+cmake -S . -B build-xdna -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_XDNA=ON -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_NATIVE=OFF -DLLAMA_USE_PREBUILT_UI=OFF
 cmake --build build-xdna --target llama-server llama-bench test-backend-ops
 ```
+
+This build sets `GGML_NATIVE=OFF` because GGML uses explicit instruction set flags to check CPU compatibility when loading the dynamic CPU backend.
 
 Windows loads `xrt_coreutil.dll` from the AMD runtime. Linux needs `libxrt_coreutil.so` and the installed `amdxdna` plugin at runtime. Use `xrt-smi examine` to confirm the driver exposes the NPU before starting llama.cpp.
 
