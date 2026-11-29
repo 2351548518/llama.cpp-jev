@@ -50,7 +50,7 @@ BF16 matrix multiplication can change token probabilities. The Gemma 3 270M Q4_K
 Set `GGML_XDNA_MIN_ROWS=64` for the short-row regression cases. These tests compare `Q4_K`, `Q6_K`, `Q8_0`, F32, F16, and BF16 against the CPU and cover partial tiles, split reductions, and batch broadcasting.
 
 ```sh
-build-xdna/bin/test-backend-ops test -b XDNA -o MUL_MAT -p '(m=1103,n=259,k=1024|m=403,n=97,k=1536|m=1153,n=259,k=3328|m=513,n=67,k=1280|m=4259,n=257,k=768),'
+build-xdna/bin/test-backend-ops test -b XDNA -o MUL_MAT -p '(m=1103,n=259,k=1024|m=403,n=97,k=1536|m=1153,n=259,k=3328|m=513,n=67,k=1280|m=4259,n=257,k=768|m=1024,n=577,k=4352),'
 ```
 
 Restore the default batching threshold before comparing text performance. Run `llama-bench` with `--device XDNA` and repeat with `--device none` using the same model and settings.

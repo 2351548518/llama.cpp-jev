@@ -242,21 +242,28 @@ private:
         const int64_t available_tiles = input_bo_budget / (shape.m * shape.k * sizeof(ggml_bf16_t));
         const int64_t row_tiles = std::min(available_tiles, (m - 1) / shape.m + 1);
         const int64_t row_window = row_tiles * shape.m;
+        const bool single_weight_tile = n <= shape.n;
         ensure_input_tiles(static_cast<size_t>(row_tiles));
         uint64_t count = 0;
 
-        for (int64_t first = 0; first < m; first += row_window) {
-            const int64_t end = first + std::min(row_window, m - first);
-            for (int64_t kk = 0; kk < k; kk += shape.k) {
-                const int64_t reduction = std::min(shape.k, k - kk);
-                const size_t w_offset = ggml_row_size(weights->type, kk);
+        for (int64_t kk = 0; kk < k; kk += shape.k) {
+            const int64_t reduction = std::min(shape.k, k - kk);
+            const size_t w_offset = ggml_row_size(weights->type, kk);
+            if (single_weight_tile) {
+                // Pack this weight tile once for all input row windows.
+                pack_weights(weights, w + w_offset, n, reduction);
+            }
+            for (int64_t first = 0; first < m; first += row_window) {
+                const int64_t end = first + std::min(row_window, m - first);
                 for (int64_t i = first; i < end; i += shape.m) {
                     pack_input(input_bos[(i - first) / shape.m], a + i * input->nb[1] + kk * sizeof(float),
                                input->nb[1], std::min(shape.m, end - i), reduction);
                 }
                 for (int64_t j = 0; j < n; j += shape.n) {
                     const int64_t cols = std::min(shape.n, n - j);
-                    pack_weights(weights, w + j * weights->nb[1] + w_offset, cols, reduction);
+                    if (!single_weight_tile) {
+                        pack_weights(weights, w + j * weights->nb[1] + w_offset, cols, reduction);
+                    }
                     for (int64_t i = first; i < end; i += shape.m) {
                         dispatch(input_bos[(i - first) / shape.m]);
                         ++count;

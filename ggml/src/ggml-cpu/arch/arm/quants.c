@@ -1425,6 +1425,14 @@ void ggml_vec_dot_q8_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const voi
             const int8x16_t y1_l = vld1q_s8(b_y1->qs);
             const int8x16_t y1_h = vld1q_s8(b_y1->qs + 16);
 
+#if defined(__ARM_FEATURE_FP16_VECTOR_ARITHMETIC)
+            // Match the row-major order of the four SMMLA outputs.
+            const uint16x4_t scales = { b_x0->d, b_x1->d, b_y0->d, b_y1->d };
+            const float32x4_t factors = vcvt_f32_f16(vreinterpret_f16_u16(scales));
+            const float32x4_t x_factors = vzip1q_f32(factors, factors);
+            const float32x2_t y_factors = vget_high_f32(factors);
+            const float32x4_t scale = vmulq_f32(x_factors, vcombine_f32(y_factors, y_factors));
+#else
             float32_t _scale[4] = {
                 GGML_CPU_FP16_TO_FP32(b_x0->d)*GGML_CPU_FP16_TO_FP32(b_y0->d),
                 GGML_CPU_FP16_TO_FP32(b_x0->d)*GGML_CPU_FP16_TO_FP32(b_y1->d),
@@ -1432,6 +1440,7 @@ void ggml_vec_dot_q8_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const voi
                 GGML_CPU_FP16_TO_FP32(b_x1->d)*GGML_CPU_FP16_TO_FP32(b_y1->d)
             };
             float32x4_t scale = vld1q_f32(_scale);
+#endif
 
             int8x16_t l0 = vreinterpretq_s8_s64(vzip1q_s64(vreinterpretq_s64_s8(x0_l), vreinterpretq_s64_s8(x1_l)));
             int8x16_t l1 = vreinterpretq_s8_s64(vzip2q_s64(vreinterpretq_s64_s8(x0_l), vreinterpretq_s64_s8(x1_l)));

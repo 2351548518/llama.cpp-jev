@@ -32,11 +32,13 @@ struct ggml_compute_params {
 
 #if defined(_MSC_VER) && !defined(__clang__)
 
+#define m256bh(p) p
 #define m512bh(p) p
 #define m512i(p) p
 
 #else
 
+#define m256bh(p) (__m256bh)(p)
 #define m512bh(p) (__m512bh)(p)
 #define m512i(p) (__m512i)(p)
 

@@ -77,6 +77,11 @@ Notes:
 
 The above command configures a portable Android `arm64-v8a` build. Do not add a global `-march` flag unless you intentionally want to raise the baseline instruction set for every compiled source.
 
+To let the CLI select optimized CPU kernels at runtime, add `-DBUILD_SHARED_LIBS=ON`,
+`-DGGML_BACKEND_DL=ON`, and `-DGGML_CPU_ALL_VARIANTS=ON`. Leave `GGML_CPU_ARM_ARCH` empty.
+Keep the generated `libggml-cpu-*.so` modules beside the CLI binaries so the loader can select
+an I8MM or other optimized variant on supported devices and fall back to ARMv8.0 on older ones.
+
 For optional KleidiAI acceleration on Android `arm64-v8a`, see the [Arm KleidiAI section in build.md](./build.md#arm-kleidiai).
 
 Feel free to adjust the Android ABI for your target. Once the project is configured:
