@@ -72,6 +72,10 @@ uint64_t ggml_graph_next_uid(void) {
 }
 
 // Needed for ggml_fp32_to_bf16_row()
+#if defined(__SSE2__) || (defined(_M_X64) && !defined(_M_ARM64EC))
+#include <emmintrin.h>
+#define GGML_BF16_USE_SSE2
+#endif
 #if defined(__AVX512BF16__)
 #if defined(_MSC_VER) && !defined(__clang__)
 #define m512i(p) p
@@ -504,6 +508,21 @@ void ggml_fp32_to_bf16_row_ref(const float * x, ggml_bf16_t * y, int64_t n) {
     }
 }
 
+#if defined(GGML_BF16_USE_SSE2)
+static inline __m128i ggml_fp32_to_bf16_sse2(__m128 x) {
+    const __m128i bits = _mm_castps_si128(x);
+    const __m128i upper = _mm_srli_epi32(bits, 16);
+    const __m128i bias = _mm_add_epi32(_mm_set1_epi32(0x7fff), _mm_and_si128(upper, _mm_set1_epi32(1)));
+    const __m128i rounded = _mm_srli_epi32(_mm_add_epi32(bits, bias), 16);
+    const __m128i abs_bits = _mm_and_si128(bits, _mm_set1_epi32(0x7fffffff));
+    const __m128i is_nan = _mm_cmpgt_epi32(abs_bits, _mm_set1_epi32(0x7f800000));
+    const __m128i quiet_nan = _mm_or_si128(upper, _mm_set1_epi32(0x40));
+    const __m128i result = _mm_or_si128(_mm_and_si128(is_nan, quiet_nan), _mm_andnot_si128(is_nan, rounded));
+    // Sign-extend the low half so a signed pack preserves all 16 bits.
+    return _mm_srai_epi32(_mm_slli_epi32(result, 16), 16);
+}
+#endif
+
 void ggml_fp32_to_bf16_row(const float * x, ggml_bf16_t * y, int64_t n) {
     int64_t i = 0;
 #if defined(__AVX512BF16__)
@@ -514,6 +533,13 @@ void ggml_fp32_to_bf16_row(const float * x, ggml_bf16_t * y, int64_t n) {
             m512i(_mm512_cvtne2ps_pbh(_mm512_loadu_ps(x + i + 16),
                                 _mm512_loadu_ps(x + i))));
   }
+#endif
+#if defined(GGML_BF16_USE_SSE2)
+    for (; i + 8 <= n; i += 8) {
+        const __m128i lo = ggml_fp32_to_bf16_sse2(_mm_loadu_ps(x + i));
+        const __m128i hi = ggml_fp32_to_bf16_sse2(_mm_loadu_ps(x + i + 4));
+        _mm_storeu_si128((__m128i *)(y + i), _mm_packs_epi32(lo, hi));
+    }
 #endif
     for (; i < n; i++) {
         y[i] = GGML_FP32_TO_BF16(x[i]);

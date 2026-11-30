@@ -7,6 +7,7 @@
 #include <assert.h>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <math.h>
 #include <stdio.h>
@@ -33,6 +34,33 @@ constexpr float MAX_DOT_PRODUCT_ERROR_TERNARY = 0.15f;
 
 static const char* RESULT_STR[] = {"ok", "FAILED"};
 
+
+static int test_bf16_row(bool verbose) {
+    // Include even and odd ties, signed zero, finite overflow, infinity, and quiet NaN.
+    const uint32_t bits[] = {
+        0x3f807fff, 0x3f808000, 0x3f808001, 0x3f818000,
+        0xbf808000, 0xbf818000, 0x00000000, 0x80000000,
+        0x7f7fffff, 0xff7fffff, 0x7f800000, 0xff800000, 0x7fc00000,
+    };
+    constexpr int n = 43;
+    float values[n];
+    ggml_bf16_t expected[n], actual[n];
+    for (int i = 0; i < n; ++i) {
+        std::memcpy(&values[i], &bits[i % (sizeof(bits) / sizeof(bits[0]))], sizeof(float));
+    }
+    ggml_fp32_to_bf16_row_ref(values, expected, n);
+    ggml_fp32_to_bf16_row(values, actual, n);
+    for (int i = 0; i < n; ++i) {
+        if (expected[i].bits != actual[i].bits) {
+            fprintf(stderr, "bf16 row conversion at %d: expected %04x, got %04x\n", i, expected[i].bits, actual[i].bits);
+            return 1;
+        }
+    }
+    if (verbose) {
+        printf(" bf16 row conversion:                 ok\n");
+    }
+    return 0;
+}
 
 // Generate synthetic data
 static void generate_data(float offset, size_t n, float * dst, float amplitude = 2.0f) {
@@ -445,6 +473,7 @@ int main(int argc, char * argv[]) {
 
     int num_failed = 0;
 
+    num_failed += test_bf16_row(verbose);
     num_failed += test_vec_dot_f32(verbose);
     num_failed += test_f8_e4m3(verbose);
     num_failed += test_vec_dot_q(verbose);
